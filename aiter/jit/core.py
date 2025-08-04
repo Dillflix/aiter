@@ -13,6 +13,7 @@ import traceback
 from typing import List, Optional, Callable, Any
 import logging
 import json
+import fnmatch
 import multiprocessing
 from packaging.version import parse, Version
 
@@ -254,6 +255,7 @@ def build_module(
     is_standalone,
     torch_exclude,
     hipify=True,
+    filter_pattern=None,
 ):
     lock_path = f"{bd_dir}/lock_{md_name}"
     startTS = time.perf_counter()
@@ -338,6 +340,9 @@ def build_module(
                 sources = exec_blob(s_blob_gen_cmd, op_dir, src_dir, sources)
         else:
             sources = exec_blob(blob_gen_cmd, op_dir, src_dir, sources)
+
+        if filter_pattern is not None:
+            sources = fnmatch.filter(sources, filter_pattern)
 
         # TODO: Move all torch api into torch folder
         old_bd_include_dir = f"{op_dir}/build/include"

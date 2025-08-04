@@ -11,11 +11,12 @@ print(f"root_dir: {root_dir}")
 
 def copy_built_kernels(out_dir: Path, module_names: list) -> None:
     """Copy built kernel files to output directory"""
+    jit_dir = Path(get_user_jit_dir())
+    if out_dir == jit_dir:
+        return
     if out_dir.exists():
         shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-
-    jit_dir = Path(get_user_jit_dir())
     for module_name in module_names:
         so_file = jit_dir / f"{module_name}.so"
         if so_file.exists():
@@ -52,7 +53,7 @@ def main():
 
     # Use provided modules or default set
     modules_to_build = args.modules or [
-        # "module_mha_varlen_fwd",
+        "module_mha_varlen_fwd",
         "module_quant",
         "module_rmsnorm",
         "module_rocsolgemm",
@@ -90,7 +91,11 @@ def main():
             build_args = get_args_of_build(module_name)
 
             print(f"srcs: {build_args.get("srcs")}")
-
+            filter_pattern = None
+            if module_name == "module_mha_varlen_fwd":
+                filter_pattern = (
+                    "*d1[289][28]*bf16*nlogits*nbias*"  # filter only bf16, d128, d192
+                )
             filtered_args = {
                 "srcs": [el for el in build_args.get("srcs", [])],
                 "flags_extra_cc": build_args.get("flags_extra_cc", [])
@@ -105,6 +110,7 @@ def main():
                 "is_python_module": build_args.get("is_python_module", True),
                 "is_standalone": build_args.get("is_standalone", False),
                 "torch_exclude": build_args.get("torch_exclude", False),
+                "filter_pattern": filter_pattern,
             }
 
             build_module(module_name, **filtered_args)
